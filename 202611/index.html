@@ -86,7 +86,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Noto Sans TC', s
   <div class="topbar-left">
     <div class="logo-dot"></div>
     <span class="topbar-title">拉法業務日報</span>
-    <span class="topbar-sub" id="topbarSub">DASHBOARD · 第六期 11月</span>
+    <span class="topbar-sub" id="topbarSub">DASHBOARD · 第六期 12月</span>
   </div>
   <div style="display:flex;align-items:center;gap:12px">
     <span class="last-updated" id="lastUpdated">載入中...</span>
@@ -126,8 +126,8 @@ const DEMO_REGIONS = [
 //   agg: 'latest' → 取該業務最新一次回報的「累計」
 const METRICS = [
   { key:'pay',              label:'收款金額',           unit:'元', agg:'sum',    hasTarget:false, scope:'本期' },
-  { key:'orders',           label:'訂單家數',           unit:'家', agg:'sum',    hasTarget:false },
-{ key:'new_cust',         label:'2026新客戶',         unit:'家', agg:'latest', hasTarget:false },
+  { key:'orders',           label:'訂單家數',           unit:'家', agg:'sum',    hasTarget:false, onlyThisMonth:true, scope:'本月' },   // 只算當月
+  { key:'new_cust',         label:'2026新客戶',         unit:'家', agg:'latest', hasTarget:false },
   { key:'ratio',            label:'佔比產品',           unit:'樣', agg:'sum',    hasTarget:false, scope:'本期' },
   { key:'anpan_cum',        label:'1-12月麵包超人',     unit:'個', agg:'latest', hasTarget:true, todayKey:'anpan_new' },
   { key:'gy_trad_fam_cum',  label:'改源止痛錠 傳統家數', unit:'家', agg:'latest', hasTarget:true, todayKey:'gy_trad_fam_new' },
@@ -219,8 +219,13 @@ function getLatest(name, key) {
   const rows = RAW.filter(r => r.name === name && has(r[key])).sort((a, b) => mdNum(b.date) - mdNum(a.date));
   return rows.length ? Number(rows[0][key]) : 0;
 }
+// 今天是幾月（只算當月的指標用）
+const THIS_MONTH = new Date().getMonth() + 1;
+const inThisMonth = r => Number(String(r.date).split('/')[0]) === THIS_MONTH;
 function getSum(name, key) {
-  return RAW.filter(r => r.name === name).reduce((s, r) => s + (Number(r[key]) || 0), 0);
+  const m = METRICS.find(x => x.key === key);
+  const onlyMonth = m && m.onlyThisMonth && !IS_DEMO;
+  return RAW.filter(r => r.name === name && (!onlyMonth || inThisMonth(r))).reduce((s, r) => s + (Number(r[key]) || 0), 0);
 }
 function getValue(name, m) { return m.agg === 'latest' ? getLatest(name, m.key) : getSum(name, m.key); }
 function getTarget(name, key) { const t = TARGETS[name] && TARGETS[name][key]; return t ? Number(t) : null; }
