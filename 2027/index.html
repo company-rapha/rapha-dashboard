@@ -107,7 +107,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw7Hg-PHttqavkL
 // ════════════════════════════════════════
 // ② 資料
 // ════════════════════════════════════════
-let D = null, IS_DEMO = false, TODAY = '', active = '__overview', chartInst = null;
+let D = null, IS_DEMO = false, DEMO_REASON = '', TODAY = '', active = '__overview', chartInst = null;
 
 function demoData() {
   // 示範資料：項目和 Sheet 範本「回填項目」一模一樣，數字是假的
@@ -149,22 +149,25 @@ async function loadData() {
   if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL === 'YOUR_APPS_SCRIPT_URL_HERE') return use(demoData(), true, '尚未設定 Apps Script 網址');
   try {
     const res = await fetch(APPS_SCRIPT_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ action:'dashboard' }) });
-    const json = await res.json();
-    if (!Array.isArray(json.rows) || !Array.isArray(json.metrics)) throw new Error('格式錯誤');
+    const text = await res.text();
+    let json;
+    try { json = JSON.parse(text); } catch (e) { throw new Error(/<html|<!DOCTYPE/i.test(text) ? 'Apps Script 回傳的是網頁不是資料（多半是：部署存取權沒選「所有人」，或程式出錯，例如 Sheet ID 沒填）' : '回傳內容看不懂'); }
+    if (json && json.error) throw new Error('Apps Script 錯誤：' + json.error);
+    if (!Array.isArray(json.rows) || !Array.isArray(json.metrics)) throw new Error('回傳的資料格式不對（網址可能是舊版程式，請確認貼的是 Code_Rapha_2027 部署的網址）');
     use(json, false);
     document.getElementById('lastUpdated').textContent = '最後更新：' + new Date().toLocaleTimeString('zh-TW');
   } catch (e) {
     console.warn('讀取失敗，改用示範資料', e);
-    use(demoData(), true, '連線失敗');
+    use(demoData(), true, e && e.message && e.message !== 'Failed to fetch' ? e.message : '連不到 Apps Script（多半是：部署存取權沒選「所有人」，或網址貼錯）');
   }
 }
 function use(d, demo, reason) {
-  D = d; IS_DEMO = demo; TODAY = d.today || ymdOf(new Date());
+  D = d; IS_DEMO = demo; DEMO_REASON = reason || ''; TODAY = d.today || ymdOf(new Date());
   if (!D.regions || !D.regions.length) {
     const names = [...new Set(D.rows.map(r => r.name))];
     D.regions = [{ label:'業務（未讀到「拉法_業務」分頁）', names }];
   }
-  if (demo) document.getElementById('lastUpdated').textContent = '示範資料（' + reason + '）';
+  if (demo) document.getElementById('lastUpdated').textContent = '示範資料';
   if (active !== '__overview' && !visibleMetrics().some(m => m.code === active)) active = '__overview';
   render();
 }
@@ -231,7 +234,7 @@ const pctTxt = pct => pct == null ? '—' : `<span class="pct ${pct >= 100 ? 'ok
 function render() {
   const p = currentPeriod();
   document.getElementById('topbarSub').textContent = 'DASHBOARD' + (p ? ' · ' + p.name : '') + ' · ' + (+TODAY.slice(5,7)) + '月';
-  document.getElementById('demoArea').innerHTML = IS_DEMO ? '<div class="demo">⚠ 目前顯示示範資料（非真實數字）。把 Apps Script 的 /exec 網址填進 APPS_SCRIPT_URL 後就會顯示真實資料。</div>' : '';
+  document.getElementById('demoArea').innerHTML = IS_DEMO ? `<div class="demo">⚠ 目前顯示示範資料（非真實數字）。<br>原因：${DEMO_REASON}</div>` : '';
   const vm = visibleMetrics();
   // 項目名稱有空格、且前半段一樣的（例「改源止痛錠 傳統家數」「改源止痛錠 連鎖家數」）→ 放同一個頁籤，下面再分小頁籤
   const groups = groupMetrics(vm);
