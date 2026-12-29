@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拉法業務日報 Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root { --red:#c0152a; --text:#1a1a1a; --text2:#6b7280; --text3:#9ca3af; --line:#f0f0f0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background:#fff; color:var(--text); font-family:'Noto Sans TC',sans-serif; font-size:14px; line-height:1.6; min-height:100vh; }
+.topbar { background:var(--red); padding:0 20px; min-height:56px; display:flex; align-items:center; justify-content:space-between; gap:10px; position:sticky; top:0; z-index:100; flex-wrap:wrap; }
+.topbar-left { display:flex; align-items:center; gap:12px; }
+.logo-dot { width:8px; height:8px; border-radius:50%; background:#fff; box-shadow:0 0 8px rgba(255,255,255,.6); }
+.topbar-title { font-size:15px; font-weight:700; color:#fff; }
+.topbar-sub { font-size:12px; color:rgba(255,255,255,.75); font-family:'DM Mono',monospace; }
+.last-updated { font-size:11px; color:rgba(255,255,255,.7); font-family:'DM Mono',monospace; }
+.refresh-btn { background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.35); color:#fff; font-size:12px; padding:5px 12px; border-radius:6px; cursor:pointer; font-family:inherit; }
+.refresh-btn:hover { background:rgba(255,255,255,.28); }
+.main { max-width:1100px; margin:0 auto; padding:22px 16px; }
+.tabs { display:flex; gap:6px; margin-bottom:18px; flex-wrap:wrap; }
+.tab { padding:6px 14px; border-radius:6px; font-size:13px; cursor:pointer; border:1px solid rgba(0,0,0,.14); color:var(--text2); background:transparent; font-family:inherit; }
+.tab:hover { border-color:var(--red); color:var(--red); }
+.tab.active { background:rgba(192,21,42,.08); border-color:var(--red); color:var(--red); }
+.tab .tag { font-size:10px; margin-left:4px; color:var(--text3); }
+.tabs { display:block; }
+.tabs-main { display:flex; gap:6px; flex-wrap:wrap; }
+.subtabs { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:10px; padding:10px 12px; background:#fafafa; border-radius:8px; }
+.subtabs-label { font-size:12px; color:var(--red); margin-right:4px; }
+.subtab { padding:4px 12px; border-radius:6px; font-size:12px; cursor:pointer; border:1px solid rgba(0,0,0,.14); color:var(--text2); background:#fff; font-family:inherit; }
+.subtab:hover { border-color:var(--red); color:var(--red); }
+.subtab.active { background:rgba(192,21,42,.08); border-color:var(--red); color:var(--red); }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:18px; }
+.scard { background:#fff5f5; border:1px solid rgba(192,21,42,.15); border-radius:10px; padding:14px 16px; }
+.scard-label { font-size:11px; color:var(--text2); margin-bottom:6px; }
+.scard-val { font-size:24px; font-weight:700; font-family:'DM Mono',monospace; line-height:1.1; color:var(--red); }
+.scard-sub { font-size:11px; color:var(--text2); margin-top:4px; }
+.panel { background:#fff; border:1px solid rgba(0,0,0,.1); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+.panel-title { font-size:12px; font-weight:700; color:var(--red); margin-bottom:12px; }
+.note { font-size:11px; color:var(--text3); margin:-6px 0 12px; }
+/* 總覽卡片 */
+.ocards { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+.ocard { border:1px solid rgba(0,0,0,.1); border-radius:10px; padding:14px 16px; cursor:pointer; transition:border-color .15s; }
+.ocard:hover { border-color:var(--red); }
+.ocard-top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.ocard-label { font-size:13px; font-weight:700; }
+.ocard-kind { font-size:10px; color:#fff; background:var(--text3); border-radius:4px; padding:0 6px; }
+.ocard-kind.act { background:#9b1c2e; }
+.ocard-val { font-size:22px; font-weight:700; font-family:'DM Mono',monospace; color:var(--red); margin-top:4px; }
+.ocard-range { font-size:11px; color:var(--text2); }
+.trow { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12px; }
+.trow .tname { min-width:84px; color:var(--text2); }
+.bar { flex:1; height:6px; background:#f3f4f6; border-radius:3px; overflow:hidden; }
+.bar > i { display:block; height:100%; border-radius:3px; background:var(--red); }
+.bar > i.ok { background:#16a34a; }
+.pct { font-family:'DM Mono',monospace; font-weight:500; min-width:44px; text-align:right; }
+.pct.ok { color:#16a34a; }
+.notarget { font-size:11px; color:var(--text3); margin-top:8px; }
+/* 明細表 */
+.tbl-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; min-width:520px; }
+th { font-size:11px; color:var(--text2); font-weight:500; text-align:right; padding:8px 8px; border-bottom:1px solid #e5e7eb; white-space:nowrap; }
+th:first-child { text-align:left; }
+td { padding:8px 8px; border-bottom:1px solid var(--line); text-align:right; font-family:'DM Mono',monospace; font-size:12px; white-space:nowrap; }
+td:first-child { text-align:left; font-family:'Noto Sans TC',sans-serif; font-size:13px; font-weight:500; }
+tr.region td { font-family:'Noto Sans TC',sans-serif; font-size:11px; font-weight:700; color:var(--red); padding-top:12px; border-bottom:none; text-align:left; }
+.cell-rate { display:inline-flex; align-items:center; gap:6px; }
+.cell-rate .bar { width:60px; flex:none; }
+.today { color:#16a34a; font-size:10px; margin-left:4px; }
+.chart-wrap { position:relative; width:100%; height:220px; }
+.state-box { display:flex; flex-direction:column; align-items:center; justify-content:center; height:300px; gap:12px; color:var(--text3); }
+.spinner { width:28px; height:28px; border:2px solid #fee2e2; border-top-color:var(--red); border-radius:50%; animation:spin .8s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.demo { background:#fff8e1; border-left:4px solid #ffc107; color:#7a5c00; font-size:12px; padding:8px 14px; border-radius:0 6px 6px 0; margin-bottom:16px; }
+.footer { text-align:center; padding:28px 16px 20px; font-size:11px; color:var(--text3); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo-dot"></div>
+    <span class="topbar-title">拉法業務日報</span>
+    <span class="topbar-sub" id="topbarSub">DASHBOARD</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span class="last-updated" id="lastUpdated">載入中...</span>
+    <button class="refresh-btn" onclick="loadData()">重新整理</button>
+  </div>
+</div>
+
+<div class="main">
+  <div id="demoArea"></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="content"><div class="state-box"><div class="spinner"></div><span>載入資料中...</span></div></div>
+</div>
+<div class="footer">拉法業務日報 · 資料來源：Google Sheets · 回填項目、期別、目標都在 Sheet 設定</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// ════════════════════════════════════════
+// ① 只有這裡要填一次：Apps Script 部署後的 /exec 網址
+//    之後新增項目、換期別、加目標都在 Google Sheet 改，這個檔案不用再動
+// ════════════════════════════════════════
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw7Hg-PHttqavkLAMkbWSvl1Bl80qGSkUoXHZOHJZ4ltSSgk5IFr-I3YesIA0BAj-Mc/exec';
+
+// ════════════════════════════════════════
+// ② 資料
+// ════════════════════════════════════════
+let D = null, IS_DEMO = false, TODAY = '', active = '__overview', chartInst = null;
+
+function demoData() {
+  // 示範資料：項目和 Sheet 範本「回填項目」一模一樣，數字是假的
+  const regions = [{ label:'北區', names:['謝明祥','連國廷','曾瑞真','洪裕銘'] }, { label:'中區', names:['徐瑞廷','何星諺','許峯閔'] }, { label:'南區', names:['宋育倫','陳其宏'] }];
+  const names = regions.flatMap(r => r.names);
+  const t = new Date(), y = t.getFullYear(), m = t.getMonth() + 1, today = t.getDate();
+  const ymd = (yy, mm, dd) => `${yy}/${String(mm).padStart(2,'0')}/${String(dd).padStart(2,'0')}`;
+  const metrics = [
+    { code:'收款', label:'收款', kind:'固定', source:'line', agg:'sum', range:'本期', unit:'元' },
+    { code:'訂單', label:'訂單', kind:'固定', source:'line', agg:'sum', range:'本月', unit:'家' },
+    { code:`${y}新客戶`, label:`${y}新客戶`, kind:'固定', source:'line', agg:'latest', range:'全年', unit:'家' },
+    { code:'1-12月麵包超人', label:'1-12月麵包超人', kind:'固定', source:'line', agg:'latest', range:'全年', unit:'個', todayPos:1 },
+    { code:'改源止痛錠傳統家數', label:'改源止痛錠 傳統家數', kind:'活動', source:'line', agg:'latest', range:'活動期間', start:'2026/11/01', end:'', unit:'家', todayPos:1 },
+    { code:'改源止痛錠連鎖家數', label:'改源止痛錠 連鎖家數', kind:'活動', source:'line', agg:'latest', range:'活動期間', start:'2026/11/01', end:'', unit:'家' },
+    { code:'開春銷售家數', label:'開春 銷售家數', kind:'活動', source:'manual', agg:'latest', range:'活動期間', start: ymd(y, m, 1), end:'', unit:'家' },
+    { code:'開春銷售金額', label:'開春 銷售金額', kind:'活動', source:'manual', agg:'latest', range:'活動期間', start: ymd(y, m, 1), end:'', unit:'元' },
+  ];
+  const rows = [];
+  names.forEach((n, i) => [1, 2, 3].forEach(k => { const d = Math.max(1, today - 3 + k); rows.push({ date: ymd(y, m, d), name: n,
+    v: { '收款': 3000 * ((i + k) % 5), '訂單': 1 + (i + k) % 3, [`${y}新客戶`]: i % 4 + k, '1-12月麵包超人': 10 + i * 2 + k, '1-12月麵包超人__today': 1,
+         '改源止痛錠傳統家數': 60 + i * 9 + k, '改源止痛錠傳統家數__today': k, '改源止痛錠連鎖家數': 1 + i % 5, '開春銷售家數': 5 + i, '開春銷售金額': 20000 + i * 6000 } }); }));
+  const pStart = m % 2 ? m : m - 1;
+  const all = v => Object.fromEntries(names.map(n => [n, v]));
+  return { metrics, regions, rows,
+    periods: [{ name: `${y}第${(pStart + 1) / 2}期`, start: ymd(y, pStart, 1), end: ymd(y, pStart + 1, 28) }],
+    targets: [
+      { code:'收款', name:'本期目標', start: ymd(y, pStart, 1), end: ymd(y, pStart + 1, 28), values: all(30000) },
+      { code:'收款', name:'年終目標', start: ymd(y, 1, 1), end: ymd(y, 12, 31), values: all(150000) },
+      { code:'1-12月麵包超人', name:'1-12月目標', start: ymd(y, 1, 1), end: ymd(y, 12, 31), values: all(36) },
+      { code:'改源止痛錠傳統家數', name:'活動目標', start:'2026/11/01', end:'', values: all(135) },
+      { code:'改源止痛錠連鎖家數', name:'活動目標', start:'2026/11/01', end:'', values: all(5) },
+      { code:'開春銷售金額', name:'開春目標', start: ymd(y, m, 1), end:'', values: all(60000) },
+    ],
+    today: ymd(y, m, today) };
+}
+
+async function loadData() {
+  document.getElementById('lastUpdated').textContent = '更新中...';
+  if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL === 'YOUR_APPS_SCRIPT_URL_HERE') return use(demoData(), true, '尚未設定 Apps Script 網址');
+  try {
+    const res = await fetch(APPS_SCRIPT_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ action:'dashboard' }) });
+    const json = await res.json();
+    if (!Array.isArray(json.rows) || !Array.isArray(json.metrics)) throw new Error('格式錯誤');
+    use(json, false);
+    document.getElementById('lastUpdated').textContent = '最後更新：' + new Date().toLocaleTimeString('zh-TW');
+  } catch (e) {
+    console.warn('讀取失敗，改用示範資料', e);
+    use(demoData(), true, '連線失敗');
+  }
+}
+function use(d, demo, reason) {
+  D = d; IS_DEMO = demo; TODAY = d.today || ymdOf(new Date());
+  if (!D.regions || !D.regions.length) {
+    const names = [...new Set(D.rows.map(r => r.name))];
+    D.regions = [{ label:'業務（未讀到「拉法_業務」分頁）', names }];
+  }
+  if (demo) document.getElementById('lastUpdated').textContent = '示範資料（' + reason + '）';
+  if (active !== '__overview' && !visibleMetrics().some(m => m.code === active)) active = '__overview';
+  render();
+}
+
+// ════════════════════════════════════════
+// ③ 計算
+// ════════════════════════════════════════
+const ymdOf = dt => `${dt.getFullYear()}/${String(dt.getMonth()+1).padStart(2,'0')}/${String(dt.getDate()).padStart(2,'0')}`;
+const num = s => Number(String(s || '').replace(/\D/g, '')) || 0;           // '2027/01/05' → 20270105
+const short = s => s ? `${+s.slice(5,7)}/${+s.slice(8,10)}` : '';            // → '1/5'
+const yearOf = s => s.slice(0, 4);
+const names = () => D.regions.flatMap(r => r.names);
+const labelOf = m => String(m.label).replace(/\{年\}/g, yearOf(TODAY));
+const inRange = (d, s, e) => num(d) >= num(s) && (!e || num(d) <= num(e));
+
+function currentPeriod() {
+  const ps = (D.periods || []).slice().sort((a, b) => num(a.start) - num(b.start));
+  return ps.find(p => inRange(TODAY, p.start, p.end)) || ps.filter(p => num(p.start) <= num(TODAY)).pop() || null;
+}
+/** 指標的預設範圍 → {s,e,label} */
+function defaultRange(m) {
+  const y = yearOf(TODAY), mo = TODAY.slice(5, 7);
+  if (m.range === '本期') { const p = currentPeriod(); if (p) return { s: p.start, e: p.end, label: p.name }; }
+  if (m.range === '本期' || m.range === '本月') return { s: `${y}/${mo}/01`, e: `${y}/${mo}/31`, label: `${+mo}月` };
+  if (m.range === '活動期間') return { s: m.start || '1900/01/01', e: m.end || '', label: m.end ? `${short(m.start)}–${short(m.end)}` : `${short(m.start) || ''}起` };
+  return { s: `${y}/01/01`, e: `${y}/12/31`, label: `${y}全年` };
+}
+/** 某業務在 [s,e] 的實績：加總或取最新 */
+function actual(name, m, s, e) {
+  const rs = D.rows.filter(r => r.name === name && r.v && r.v[m.code] != null && inRange(r.date, s, e));
+  if (!rs.length) return 0;
+  if (m.agg === 'latest') return rs.reduce((a, b) => num(a.date) >= num(b.date) ? a : b).v[m.code];
+  return rs.reduce((t, r) => t + Number(r.v[m.code]), 0);
+}
+function todayNew(name, m) {
+  if (!m.todayPos) return null;
+  const rs = D.rows.filter(r => r.name === name && r.v && r.v[m.code + '__today'] != null);
+  if (!rs.length) return null;
+  const last = rs.reduce((a, b) => num(a.date) >= num(b.date) ? a : b);
+  return last.date === latestDate() ? last.v[m.code + '__today'] : null;
+}
+function latestDate() { return D.rows.length ? D.rows.reduce((a, b) => num(a.date) >= num(b.date) ? a : b).date : ''; }
+/** 今天有效的目標 */
+const activeTargets = m => (D.targets || []).filter(t => t.code === m.code && inRange(TODAY, t.start, t.end) && Object.keys(t.values || {}).length);
+/** 活動結束、還沒開始就不顯示 */
+const visibleMetrics = () => D.metrics.filter(m => !(m.kind === '活動' && m.start && !inRange(TODAY, m.start, m.end)));
+
+function teamTarget(m, t) {
+  let a = 0, g = 0;
+  names().forEach(n => { const v = t.values[n]; if (v) { g += v; a += actual(n, m, t.start, t.end); } });
+  return { a, g, pct: g ? Math.round(a / g * 100) : null };
+}
+const isMoney = m => m.unit === '元';
+function fmt(v, m) {
+  if (isMoney(m) && Math.abs(v) >= 10000) return (v / 10000).toFixed(1).replace(/\.0$/, '') + '萬';
+  return Number(v).toLocaleString('zh-TW', { maximumFractionDigits: 1 });
+}
+const rateBar = (pct) => `<span class="bar"><i class="${pct >= 100 ? 'ok' : ''}" style="width:${Math.min(pct || 0, 100)}%"></i></span>`;
+const pctTxt = pct => pct == null ? '—' : `<span class="pct ${pct >= 100 ? 'ok' : ''}">${pct}%${pct >= 100 ? ' ✓' : ''}</span>`;
+
+// ════════════════════════════════════════
+// ④ 畫面
+// ════════════════════════════════════════
+function render() {
+  const p = currentPeriod();
+  document.getElementById('topbarSub').textContent = 'DASHBOARD' + (p ? ' · ' + p.name : '') + ' · ' + (+TODAY.slice(5,7)) + '月';
+  document.getElementById('demoArea').innerHTML = IS_DEMO ? '<div class="demo">⚠ 目前顯示示範資料（非真實數字）。把 Apps Script 的 /exec 網址填進 APPS_SCRIPT_URL 後就會顯示真實資料。</div>' : '';
+  const vm = visibleMetrics();
+  // 項目名稱有空格、且前半段一樣的（例「改源止痛錠 傳統家數」「改源止痛錠 連鎖家數」）→ 放同一個頁籤，下面再分小頁籤
+  const groups = groupMetrics(vm);
+  const cur = vm.find(m => m.code === active);
+  const curGroup = cur ? groups.find(g => g.items.includes(cur)) : null;
+  document.getElementById('tabs').innerHTML =
+    `<div class="tabs-main"><button class="tab${active === '__overview' ? ' active' : ''}" onclick="go('__overview')">總覽</button>` +
+    groups.map((g, gi) => `<button class="tab${g === curGroup ? ' active' : ''}" onclick="goG(${gi})">${g.title}${g.kind === '活動' ? '<span class="tag">活動</span>' : ''}</button>`).join('') + '</div>' +
+    (curGroup && curGroup.items.length > 1
+      ? `<div class="subtabs"><span class="subtabs-label">${curGroup.title}：</span>` +
+        curGroup.items.map(m => `<button class="subtab${m === cur ? ' active' : ''}" onclick="goI(${vm.indexOf(m)})">${subLabel(m, curGroup)}</button>`).join('') + '</div>'
+      : '');
+  if (chartInst) { chartInst.destroy(); chartInst = null; }
+  if (active === '__overview') renderOverview(vm); else renderMetric(cur);
+}
+function go(code) { active = code; render(); window.scrollTo({ top: 0 }); }
+function goI(i) { const m = visibleMetrics()[i]; if (m) go(m.code); }
+function goG(gi) { const g = groupMetrics(visibleMetrics())[gi]; if (g) go(g.items[0].code); }
+const groupKey = m => { const t = labelOf(m).trim(); const i = t.search(/[\s｜]/); return i > 0 ? t.slice(0, i) : t; };
+function groupMetrics(vm) {
+  const out = [];
+  vm.forEach(m => {
+    const k = groupKey(m);
+    let g = out.find(x => x.key === k);
+    if (!g) { g = { key: k, items: [], kind: m.kind }; out.push(g); }
+    g.items.push(m);
+    if (m.kind === '活動') g.kind = '活動';
+  });
+  out.forEach(g => { g.title = g.items.length > 1 ? g.key : labelOf(g.items[0]); });
+  return out;
+}
+const subLabel = (m, g) => labelOf(m).trim().slice(g.key.length).replace(/^[\s｜]+/, '') || labelOf(m);
+
+function renderOverview(vm) {
+  const ld = latestDate();
+  const cards = vm.map((m, i) => {
+    const r = defaultRange(m);
+    const total = names().reduce((t, n) => t + actual(n, m, r.s, r.e), 0);
+    const ts = activeTargets(m);
+    const trows = ts.length ? ts.map(t => { const x = teamTarget(m, t); return `<div class="trow"><span class="tname">${t.name}</span>${rateBar(x.pct)}${pctTxt(x.pct)}</div>`; }).join('')
+      : '<div class="notarget">無目標</div>';
+    return `<div class="ocard" onclick="goI(${i})">
+      <div class="ocard-top"><span class="ocard-label">${labelOf(m)}</span><span class="ocard-kind ${m.kind === '活動' ? 'act' : ''}">${m.kind === '活動' ? '活動' : '固定'}</span></div>
+      <div class="ocard-val">${fmt(total, m)} <span style="font-size:12px;color:var(--text2);font-weight:400">${m.unit}</span></div>
+      <div class="ocard-range">全隊 · ${r.label}${m.agg === 'latest' ? '（最新累計）' : ''}</div>${trows}</div>`;
+  }).join('');
+  document.getElementById('content').innerHTML = `
+    <div class="grid">
+      <div class="scard"><div class="scard-label">本期</div><div class="scard-val" style="font-size:18px">${(currentPeriod() || {}).name || '—'}</div><div class="scard-sub">${currentPeriod() ? short(currentPeriod().start) + '–' + short(currentPeriod().end) : '請在「期別」分頁設定'}</div></div>
+      <div class="scard"><div class="scard-label">最新資料日期</div><div class="scard-val" style="font-size:18px;color:var(--text2)">${ld ? short(ld) : '—'}</div><div class="scard-sub">${ld ? yearOf(ld) : ''}</div></div>
+      <div class="scard"><div class="scard-label">業務人數</div><div class="scard-val" style="font-size:18px;color:var(--text2)">${names().length}</div><div class="scard-sub">${D.regions.map(r => r.label).join('・')}</div></div>
+    </div>
+    <div class="panel"><div class="panel-title">各項目一覽</div><p class="note">達成率＝目標期間的全隊實績 ÷ 全隊目標（只算有設定目標的人）。點卡片看各業務明細。</p><div class="ocards">${cards}</div></div>`;
+}
+
+function renderMetric(m) {
+  if (!m) return go('__overview');
+  const r = defaultRange(m);
+  const ts = activeTargets(m);
+  const ld = latestDate();
+  const vals = names().map(n => actual(n, m, r.s, r.e));
+  const total = vals.reduce((a, b) => a + b, 0);
+
+  const maxV = Math.max(...vals, 0);
+  const topName = maxV > 0 ? names()[vals.indexOf(maxV)] : '—';
+  const avg = names().length ? total / names().length : 0;
+  const tcards = ts.map(t => {
+    const x = teamTarget(m, t);
+    const withT = names().filter(n => t.values[n]);
+    const done = withT.filter(n => actual(n, m, t.start, t.end) >= t.values[n]).length;
+    return `<div class="scard"><div class="scard-label">${t.name}・整體達成率</div><div class="scard-val" style="${x.pct >= 100 ? 'color:#16a34a' : ''}">${x.pct == null ? '—' : x.pct + '%'}</div>
+      <div class="scard-sub">${fmt(x.a, m)} / ${fmt(x.g, m)} ${m.unit}</div>
+      <div class="scard-sub">已達標 <b>${done}</b> / ${withT.length} 人・${short(t.start)}–${t.end ? short(t.end) : '活動結束'}</div></div>`;
+  }).join('');
+  const cards = `
+    ${tcards}
+    <div class="scard"><div class="scard-label">全隊${labelOf(m)}（${r.label}）</div><div class="scard-val">${fmt(total, m)}</div><div class="scard-sub">${m.unit}・${m.agg === 'latest' ? '各業務最新累計加總' : '每日今日新增加總'}</div></div>
+    <div class="scard"><div class="scard-label">個人最高</div><div class="scard-val">${fmt(maxV, m)}</div><div class="scard-sub">${topName}</div></div>
+    <div class="scard"><div class="scard-label">人均</div><div class="scard-val">${fmt(Math.round(avg * 10) / 10, m)}</div><div class="scard-sub">${m.unit} / 人</div></div>
+    <div class="scard"><div class="scard-label">最新資料日期</div><div class="scard-val" style="font-size:20px;color:var(--text2)">${ld ? short(ld) : '—'}</div><div class="scard-sub">${ts.length ? '' : '此項目目前沒有目標'}</div></div>`;
+
+  const th = `<tr><th>業務</th><th>${r.label}</th>${ts.map(t => `<th>${t.name}<br><span style="color:var(--text3)">${short(t.start)}–${t.end ? short(t.end) : '結束'}</span></th>`).join('')}</tr>`;
+  const body = D.regions.map(g => `<tr class="region"><td colspan="${2 + ts.length}">${g.label}</td></tr>` + g.names.map(n => {
+    const v = actual(n, m, r.s, r.e);
+    const tn = todayNew(n, m);
+    const tcells = ts.map(t => {
+      const goal = t.values[n];
+      if (!goal) return '<td style="color:var(--text3)">—</td>';
+      const a = actual(n, m, t.start, t.end), pct = Math.round(a / goal * 100);
+      return `<td><span class="cell-rate">${fmt(a, m)} / ${fmt(goal, m)} ${rateBar(pct)}${pctTxt(pct)}</span></td>`;
+    }).join('');
+    return `<tr><td>${n}</td><td><span class="cell-rate">${fmt(v, m)}${tn ? `<span class="today">+${tn}</span>` : ''}<span class="bar"><i style="width:${maxV ? Math.round(v / maxV * 100) : 0}%;background:#e5737f"></i></span></span></td>${tcells}</tr>`;
+  }).join('')).join('');
+
+  document.getElementById('content').innerHTML = `
+    <div class="grid">${cards}</div>
+    <div class="panel"><div class="panel-title">${labelOf(m)} — 各業務明細</div>
+      <p class="note">${m.agg === 'latest' ? '數字＝該期間內最新一次的累計' : '數字＝該期間每日今日新增的加總'}${m.todayPos ? '；綠色 +數字＝最新一天的今日新增' : ''}${m.source === 'manual' ? '；本項由營業部更新' : ''}</p>
+      <div class="tbl-wrap"><table><thead>${th}</thead><tbody>${body}</tbody></table></div></div>
+    <div class="panel"><div class="panel-title">長條圖（${r.label}${ts[0] ? '，框線＝' + ts[0].name : ''}）</div><div class="chart-wrap"><canvas id="chart"></canvas></div></div>`;
+  drawChart(m, vals, ts[0]);
+}
+
+function drawChart(m, vals, t) {
+  const cv = document.getElementById('chart');
+  if (!cv || typeof Chart === 'undefined') return;
+  const ns = names();
+  const ds = [{ label: labelOf(m), data: vals, backgroundColor: 'rgba(192,21,42,.55)', borderColor: '#c0152a', borderWidth: 1, borderRadius: 4 }];
+  if (t) ds.push({ label: t.name, data: ns.map(n => t.values[n] || 0), backgroundColor: 'transparent', borderColor: 'rgba(0,0,0,.35)', borderWidth: 1.5, borderRadius: 4 });
+  chartInst = new Chart(cv, { type: 'bar', data: { labels: ns, datasets: ds },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: !!t, labels: { boxWidth: 10, font: { size: 11 } } } },
+      scales: { x: { ticks: { color: '#6b7280', font: { size: 11 }, autoSkip: false }, grid: { display: false } },
+        y: { beginAtZero: true, ticks: { color: '#9ca3af', font: { size: 10 }, callback: v => isMoney(m) && v >= 10000 ? (v / 10000).toFixed(1).replace(/\.0$/, '') + '萬' : v }, grid: { color: 'rgba(0,0,0,.05)' } } } } });
+}
+
+loadData();
+</script>
+</body>
+</html>
